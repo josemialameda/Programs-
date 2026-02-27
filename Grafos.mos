@@ -1,0 +1,114 @@
+model ColoreadoGrafos
+    uses "mmxprs" 
+
+    forward procedure LeerGrafoArchivo(nombreArchivo: string)
+    forward procedure AlgoritmoRLF
+    forward procedure MostrarSolucion
+
+    declarations
+        V: set of integer ! Conjunto de vértices
+        E: dynamic array(1..2,1..100) of integer ! Arreglo de aristas (pares de vértices)
+        colores: dynamic array(range) of set of integer ! Arreglo de colores asignados a cada vértice
+        numVertices: integer ! Número de vértices
+        numAristas: integer ! Número de aristas
+        CActual: integer ! Clase de color actual
+        U: set of integer ! Conjunto de vértices adyacentes no coloreados
+        V_no_coloreados: set of integer ! Vértices que aún no han sido coloreados
+        nombreArchivo: string ! Nombre del archivo con el grafo
+        v0: integer ! Vértice inicial de cada iteración
+        solucion: dynamic array(range) of set of integer ! Arreglo de clases de color con los vértices asignados
+    end-declarations
+
+    writeln("Ingrese el nombre del archivo que contiene el grafo: ")
+    read(nombreArchivo)
+    
+    LeerGrafoArchivo(nombreArchivo) ! Leer el grafo desde el archivo
+    AlgoritmoRLF ! Aplicar el algoritmo RLF para colorear el grafo
+    MostrarSolucion ! Mostrar la solución factible
+
+    procedure LeerGrafoArchivo (f: string)
+        declarations
+            a, b: integer
+            i: integer
+
+        end-declarations
+
+        fopen(f, F_INPUT) ! Abrir el archivo
+        read(numVertices) ! Leer el número de vértices
+        V := {1..numVertices} ! Crear el conjunto de vértices
+        i := 0
+        
+        while not iseof(f) do !Itera sobre el archivo mientras no sea el final.
+            i += 1
+            read(a, b) ! Leer las aristas (pares de vértices)
+            E(1,i) := a
+            E(2,i) := b
+        end-do
+        numAristas := i
+        fclose(f)
+    end-procedure
+
+    procedure AlgoritmoRLF
+        declarations
+            v, u, maxV: integer
+            adyacentes: set of integer
+            gradoV, gradoU: integer
+        end-declarations
+
+        CActual := 0 ! Inicializamos la clase de color
+        V_no_coloreados := V ! Todos los vértices están sin colorear
+        colores := array(1..numVertices) of -1 ! Inicializar el arreglo de colores (-1 = sin color)
+        solucion := array(1..numVertices) of {} ! Inicializar las clases de colores
+
+        while V_no_coloreados <> {} do
+            CActual += 1
+            U := {} ! Conjunto de vértices no coloreados adyacentes
+
+            maxV := -1
+            forall(v in V_no_coloreados) do
+                gradoV := sum(1 for i in 1..numAristas | (E(1,i) = v or E(2,i) = v) and 
+                              (E(1,i) in V_no_coloreados or E(2,i) in V_no_coloreados))
+                if gradoV > maxV then
+                    maxV := gradoV
+                    v0 := v
+                end-if
+            end-do
+
+            colores(v0) := CActual
+            solucion(CActual) += {v0}
+            writeln("Vértice ", v0, " asignado a la clase de color ", CActual)
+            V_no_coloreados -= {v0}
+            U += {u | i in 1..numAristas, u = E(2,i) | E(1,i) = v0}
+
+            while V_no_coloreados <> {} do
+                maxV := -1
+                forall(v in V_no_coloreados) do
+                    gradoU := sum(1 for i in 1..numAristas | (E(1,i) = v or E(2,i) = v) and 
+                                  (E(1,i) in U or E(2,i) in U))
+                    if gradoU > maxV then
+                        maxV := gradoU
+                        v0 := v
+                    end-if
+                end-do
+
+                colores(v0) := CActual
+                solucion(CActual) += {v0}
+                writeln("Vértice ", v0, " asignado a la clase de color ", CActual)
+                V_no_coloreados -= {v0}
+                U += {u | i in 1..numAristas, u = E(2,i) | E(1,i) = v0}
+            end-do
+        end-do
+    end-procedure
+
+    procedure MostrarSolucion
+        declarations
+            i: integer
+        end-declarations
+
+        writeln("\n--- Solución factible ---")
+        forall(i in 1..CActual) do
+            writeln("Clase de color ", i, ": ", solucion(i))
+        end-do
+    end-procedure
+
+end-model

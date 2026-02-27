@@ -1,0 +1,42 @@
+model MaxClique
+    uses "mmxprs"
+
+    ! Parámetros
+    declarations
+        N = 10          ! Número de nodos (ajústalo según el grafo)
+        E: array(1..N, 1..N) of boolean ! Matriz de adyacencia del grafo
+        x: array(1..N) of mpvar   ! Variables binarias para los nodos
+    end-declarations
+
+    ! Inicializar la matriz de adyacencia (1 si hay arista, 0 si no)
+    ! Ejemplo de un grafo con 10 nodos:
+    E := 
+
+    ! Definir la función objetivo (Maximizar el tamaño de la clique)
+    TotalCliqueSize := sum(i in 1..N) x(i)
+
+    ! Definir restricciones
+    forall(i in 1..N, j in i+1..N) do
+        if not(E(i,j)) then
+            x(i) + x(j) <= 1
+        end-if
+    end-do
+
+    ! Declarar que las variables son binarias
+    forall(i in 1..N) do
+        x(i) is_binary
+    end-do
+
+    ! Resolver el problema
+    maximize(TotalCliqueSize)
+
+    ! Mostrar resultados
+    writeln("Tamaño de la máxima clique: ", getobjval)
+    writeln("Nodos en la clique: ")
+    forall(i in 1..N) do
+        if getsol(x(i)) > 0.5 then
+            writeln("Nodo ", i, " está en la clique.")
+        end-if
+    end-do
+
+end-model

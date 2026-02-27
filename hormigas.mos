@@ -1,0 +1,82 @@
+model ACO_TSP
+
+parameters
+    num_nodes: integer    ! Number of cities/nodes
+    num_ants: integer     ! Number of ants
+    num_iterations: integer ! Number of iterations
+    decay: real           ! Pheromone evaporation rate
+    alpha: real           ! Pheromone strength multiplier
+end-parameters
+
+parameters = (20, 10, 30, 0.5, 1.0)
+
+declarations
+    distances: array(1..num_nodes, 1..num_nodes) of real
+    pheromones: array(1..num_nodes, 1..num_nodes) of real
+    best_distance_history: array(1..num_iterations) of real
+    best_path: array(1..num_nodes+1) of integer
+end-declarations
+
+initializations from random
+    for i: 1..num_nodes do
+        for j: 1..num_nodes do
+            if i <> j then
+                distances(i,j) := uniform(1, 100)
+            else
+                distances(i,j) := 0.0
+            end-if
+        end-do
+    end-do
+end-initializations
+
+initializations
+    pheromones(i,j) := 1.0 for i,j in 1..num_nodes
+end-initializations
+
+best_distance: real := infinity
+
+procedure select_next_node(current: integer, unvisited: set of integer): integer
+    declarations
+        probabilities: array(unvisited) of real
+        total_prob: real
+    end-declarations
+    total_prob := 0.0
+    forall(node in unvisited) do
+        probabilities(node) := (pheromones(current, node)^2) / distances(current, node)
+        total_prob += probabilities(node)
+    end-do
+    ! Normalize probabilities
+    forall(node in unvisited) do
+        probabilities(node) /= total_prob
+    end-do
+    return sample(unvisited, probabilities)
+end-procedure
+
+procedure update_pheromones(paths: array(1..num_ants, 1..num_nodes+1) of integer, distances_per_ant: array(1..num_ants) of real)
+    ! Evaporation
+    forall(i,j in 1..num_nodes) do
+        pheromones(i,j) *= decay
+    end-do
+    ! Reinforcement
+    forall(a in 1..num_ants) do
+        for k: 1..num_nodes do
+            pheromones(paths(a, k), paths(a, k+1)) += alpha / distances_per_ant(a)
+        end-do
+    end-do
+end-procedure
+
+forall(iter: 1..num_iterations) do
+    declarations
+        ants_paths: array(1..num_ants, 1..num_nodes+1) of integer
+        ants_distances: array(1..num_ants) of real
+        visited: set of integer
+    end-declarations
+
+    forall(ant: 1..num_ants) do
+        visited := {}
+        start := random(1, num_nodes)
+        ants_paths(ant, 1) := start
+        visited += start
+        forall(i: 2..num_nodes) do
+            current := ants_paths(ant, i)
+           ! call reusable loop next iterate iteration call path rewrite loop references

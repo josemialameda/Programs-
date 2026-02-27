@@ -1,0 +1,86 @@
+model MochilaBinaria
+    forward procedure LeerDatosArchivo(nombreArchivo: string)
+    forward function SeleccionarObjeto: integer
+    forward procedure ActualizarConjuntoFactible
+
+    declarations
+        N: set of integer ! Conjunto de objetos
+        objetos = record
+            peso: real ! Peso del objeto
+            beneficio: real ! Beneficio del objeto
+            ratio: real ! Beneficio/Peso
+        end-record
+        O: dynamic array(range) of objetos ! Arreglo de los objetos
+        capacidadMax: real ! Capacidad de la mochila
+        beneficioTotal: real ! Beneficio total alcanzado
+        pesoTotal: real ! Peso total de los objetos seleccionados
+        CFactible: set of integer ! Conjunto de objetos factibles
+        seleccionados: dynamic array(range) of integer ! Objetos seleccionados
+        nombreArchivo: string ! Nombre del archivo de datos
+        objetoSeleccionado: integer ! Índice del objeto seleccionado
+        numSeleccionados: integer ! Contador de objetos seleccionados
+        maxRatio: real ! Ratio máximo (beneficio/peso) para la selección voraz
+        kstar: integer ! Índice del mejor objeto seleccionado en esta iteración
+    end-declarations
+
+    writeln("Nombre del archivo de datos: ")
+    read(nombreArchivo)
+
+    LeerDatosArchivo(nombreArchivo)
+
+    beneficioTotal := 0
+    pesoTotal := 0
+    CFactible := {1..getsize(O)}
+    numSeleccionados := 0
+
+    writeln("Objetos seleccionados para la mochila:")
+    while (CFactible <> {} and pesoTotal < capacidadMax) do
+        objetoSeleccionado := SeleccionarObjeto
+        if pesoTotal + O(objetoSeleccionado).peso <= capacidadMax then
+            numSeleccionados := numSeleccionados + 1
+            seleccionados(numSeleccionados) := objetoSeleccionado
+            writeln("Objeto ", objetoSeleccionado, " con peso ", O(objetoSeleccionado).peso, " y beneficio ", O(objetoSeleccionado).beneficio)
+            pesoTotal := pesoTotal + O(objetoSeleccionado).peso
+            beneficioTotal := beneficioTotal + O(objetoSeleccionado).beneficio
+        end-if
+        ActualizarConjuntoFactible
+    end-do
+
+    writeln("Beneficio total: ", beneficioTotal)
+    writeln("Peso total: ", pesoTotal)
+
+    procedure LeerDatosArchivo(f: string)
+        declarations
+            objeto: objetos
+            numObjetos: integer
+        end-declarations
+
+        fopen(f, F_INPUT)
+        read(capacidadMax)
+        numObjetos := 0
+        while (not iseof) do
+            read(objeto.peso)
+            read(objeto.beneficio)
+            objeto.ratio := objeto.beneficio / objeto.peso
+            numObjetos := numObjetos + 1
+            O(numObjetos) := objeto
+            N := N + {numObjetos}
+        end-do
+    end-procedure
+
+    function SeleccionarObjeto: integer
+        maxRatio := -1.0
+        forall(k in CFactible) do
+            if O(k).ratio > maxRatio then
+                maxRatio := O(k).ratio
+                kstar := k
+            end-if
+        end-do
+        returned := kstar
+    end-function
+
+    procedure ActualizarConjuntoFactible
+        CFactible := CFactible - {objetoSeleccionado}
+    end-procedure
+
+end-model

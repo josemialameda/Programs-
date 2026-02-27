@@ -1,0 +1,56 @@
+model Werewolf
+ uses "mmxprs"
+
+ parameters
+   person = 3
+ end-parameters
+
+ declarations
+   x: array(1..person) of mpvar ! x(i) = 1 si la persona i es un caballero
+                                ! x(i) = 0 si la persona i es un mentiroso
+   y: array(1..person) of mpvar ! y(i) = 1 si la persona i es un hombre lobo
+                                ! y(i) = 0 de lo contrario
+ end-declarations
+
+ ! Restricción: Solo hay un hombre lobo
+ forall(i in 1..person) y(i) is_binary
+ sum(i in 1..person)(y(i)) = 1
+
+ ! Restricción: Cada persona es caballero o mentiroso
+ forall(i in 1..person) x(i) is_binary
+
+ ! Declaración 1: Si A es caballero, no puede ser hombre lobo
+ y(1) <= 1 - x(1)
+
+ ! Declaración 2: Si B es caballero, no puede ser hombre lobo
+ y(2) <= 1 - x(2)
+
+ ! Declaración 3: Si C es caballero, como máximo una persona es caballero
+ sum(i in 1..person)(x(i)) <= 1 + (1 - x(3))
+
+ ! Maximizar que la primera persona sea caballero
+ maximize(x(1))
+
+ ! Mostrar resultados
+ writeln("Resultados:")
+ forall (i in 1..person) do
+   writeln("Persona ", i, ": caballero = ", getsol(x(i)), ", hombre lobo = ", getsol(y(i)))
+ end-do
+
+ forall (i in 1..person) do
+   if getsol(x(i)) = 1 then
+     if getsol(y(i)) = 1 then
+       writeln("La Persona ", i, " es un caballero y el hombre lobo.")
+     else
+       writeln("La Persona ", i, " es un caballero.")
+     end-if
+   else
+     if getsol(y(i)) = 1 then
+       writeln("La Persona ", i, " es un mentiroso y el hombre lobo.")
+     else
+       writeln("La Persona ", i, " es un mentiroso.")
+     end-if
+   end-if
+ end-do
+
+end-model

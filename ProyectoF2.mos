@@ -1,0 +1,108 @@
+model RLF_Coloring
+    uses "mmxprs"
+
+    declarations
+        V: set of integer ! Conjunto de nodos
+        E: dynamic array(V, V) of boolean ! Matriz dinámica para almacenar las aristas del grafo
+        delta: dynamic array(V, V) of integer ! Matriz de adyacencia para las aristas
+        color: dynamic array(V) of integer ! Variable para almacenar el color asignado a cada nodo
+        V_no_coloreados: set of integer ! Conjunto de nodos no coloreados
+        U: set of integer ! Conjunto de nodos adyacentes a los ya coloreados
+        C: set of integer ! Clase de color actual
+        k: integer ! Contador de colores
+        max_color: integer ! Número máximo de colores usados
+    end-declarations
+
+    procedure ReadDataFile(f: string)
+        declarations
+            i, j: integer
+        end-declarations
+
+        fopen(f, F_INPUT)
+        while (not iseof) do
+            read(i)
+            read(j)
+            V += {i, j} ! Añadir nodos al conjunto de vértices
+            delta(i,j) := 1 ! Marcar la arista en la matriz de adyacencia
+            delta(j,i) := 1 ! Asegurar que sea no dirigido
+        end-do
+        fclose(F_INPUT)
+    end-procedure
+
+    ! Procedimiento para inicializar el grafo
+    ReadDataFile("archivo.txt")
+
+    LeerDatosArchivo(nombreArchivo)
+    
+    ! Inicializar el conjunto de nodos no coloreados y el contador de colores
+    V_no_coloreados := V
+    k := 0
+
+    ! Algoritmo RLF
+    while (getsize(V_no_coloreados) > 0) do
+        U := {} ! Inicializar el conjunto de nodos U
+        C := {} ! Inicializar la clase de color C
+        k += 1
+
+        ! Elegir v0 como el nodo con el mayor número de aristas hacia otros nodos en V_no_coloreados
+        declarations
+            v0, v, u:=integer
+            max_edges, edges:= integer
+            Aux:= set of integer
+        end-declarations
+        end-do
+
+        max_edges : -1
+        forall(i in V_no_coloreados) do
+            edges : sum(j in V_no_coloreados | delta(i,j) = 1) 1
+            if edges > max_edges then
+                max_edges := edges
+                v0 : i
+            end-if
+        end-do
+
+        ! Añadir v0 a la clase de color Ck y removerlo de V_no_coloreados
+        C += {v0}
+        color(v0) := k
+        V_no_coloreados -= {v0}
+
+        ! Mover los nodos adyacentes a v0 a U
+        forall(u in V_no_coloreados | delta(v0, u) = 1) do
+            U += {u}
+        end-do
+        V_no_coloreados -= U
+
+        ! Bucle interno: mientras haya nodos en V_no_coloreados
+        while (getsize(V_no_coloreados) > 0) do
+            max_edges := -1
+
+            ! Elegir el nodo con el mayor número de aristas hacia nodos en U
+            forall(i in V_no_coloreados) do
+                edges := sum(j in U | delta(i, j) = 1) 1
+                if edges > max_edges then
+                    max_edges := edges
+                    v := i
+                end-if
+            end-do
+
+            ! Añadir v a la clase de color Ck y removerlo de V_no_coloreados
+            C += {v}
+            color(v) := k
+            V_no_coloreados -= {v}
+
+            ! Mover los nodos adyacentes a v a U
+            Aux := {}
+            forall(u in V_no_coloreados | delta(v, u) = 1) do
+                Aux += {u}
+            end-do
+            V_no_coloreados -= Aux
+            U += Aux
+        end-do
+    end-do
+
+    writeln("Número de colores utilizados: ", k)
+    forall(i in V) do
+        writeln("Nodo ", i, " tiene el color ", color(i))
+    end-do
+
+end-model

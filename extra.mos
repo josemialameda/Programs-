@@ -1,0 +1,183 @@
+model TABUKCOL
+	declarations
+		Attribute=record
+			x: integer
+			i: integer
+		end-record
+		Move=record
+			x: integer
+			i: integer
+			j: integer
+		end-record
+	end-declarations
+	
+	forward procedure ReadData
+	forward function random_init: integer
+	forward function GetCandidates: set of integer
+	forward function GetRandomMove:	Move
+	forward function EvalMove(move: Move): integer	
+	forward function IsTabu(move: Move, TabuList: array(range) of Attribute): boolean	
+	forward function AspirationCriterion: boolean
+	forward procedure MakeMove(move: Move)
+	forward procedure UpdateTabuList(move: Move, iter: integer, TabuTenure: integer)
+	
+	declarations
+		delta: array(V:set of integer) of set of integer
+		K: integer
+		nbiter, nbmax: integer
+		rep: integer
+		T: integer
+		S, Sstar: dynamic array(range) of set of integer
+		TabuList: dynamic array(range) of Attribute
+		C: set of integer
+		f, fstar: integer
+	end-declarations
+	
+	ReadData
+	
+	writeln("Número de clases de color: ")
+	read(K)
+	writeln("Número máximo de iteraciones: ")
+	read(nbmax)
+	writeln("Número de soluciones vecinas: ")
+	read(rep)
+	writeln("Iteraciones para atributo tabú: ")
+	read(T)
+	
+	f:=random_init
+	fstar:=f
+	forall(i in 1..K) Sstar(i):=S(i)
+	nbiter:=0
+	while(fstar>0 and nbiter<nbmax) do
+		!Get candidate node set
+		C:=GetCandidates
+		!Generate at most rep candidate neighbor solutions
+		minDelta:=MAX_INT
+		forall(i in 1..rep) do
+			move:=GetRandomMove
+			Delta:=EvalMove(move)
+			if IsTabu(move,TabuList) then
+				if AspirationCriterion then
+					if Delta<minDelta then
+						minDelta:=Delta
+						move_selected:=move
+					end-if
+				end-if
+			elif Delta<minDelta then
+				minDelta:=Delta
+				move_selected:=move
+			end-if
+			if minDelta<0 then
+				break
+			end-if
+		end-do
+		!Perform best move
+		MakeMove(move_selected)
+		!Update objective
+		f+=minDelta
+		!If best solution so far update solution
+		if f<fstar then
+			fstar:=f
+			writeln("Iteration: ", strfmt(nbiter,6), " Illegal edges: ", strfmt(f,6))
+			forall(i in 1..K) Sstar(i):=S(i)
+		end-if
+		!Update tabu restrictions
+		UpdateTabuList(move,nbiter,T)
+		!Update iterations
+		nbiter+=1
+	end-do
+	if fstar=0 then
+		forall(k in 1..K) writeln("Clase ",strfmt(k,3), ": ", Sstar(k))
+	else		
+		writeln("No se pudo encontrar una solución factible")
+	end-if
+	
+	procedure ReadData
+		declarations
+			filename: string
+			i,j: integer
+		end-declarations
+		writeln("Nombre del archivo de datos:")
+		read(filename)
+		fopen(filename, F_INPUT)
+		while (not iseof) do
+			read(i)
+			read(j)
+			delta(i)+={j}
+			delta(j)+={i}
+		end-do
+		fclose(F_INPUT)
+	end-procedure					 
+function random_in: integer
+
+	forall(i in V) do
+		aleatorio:=integer(round(random*K+0.5))
+		S(aleatorio)+={i}
+	end-do
+	
+	f:=0
+	forall(k in 1..K) do
+		forall(i,j in S(k)|i<j) do
+			if i in delta(j) then
+				f+=1
+			end-if
+		end-do
+	end-do
+	returned:=f
+end-function
+
+function GetCandidates: set of integer
+	C:={}
+   forall(j in V)
+	forall(i in 1..K)
+	  if (delta(j)*S(pos(j))<>{})then
+	    C+={j}
+	  end-if
+	returned:=C
+end-function   
+
+function GetRandomMove:Move
+	declarations
+		move:Move
+	end-declarations
+	
+	aleatorio:=integer(round(random*getsize(C)+.5))
+	move.x:=C(aleatorio)
+	move.i:=pos(move.x)
+	N:={1..K}-{move.i}
+	aleatorio_color:=integer(round(random*getsize(N)+.5))
+	move.j:=N(aleatorio_color)
+	returned:=move
+end-function
+
+function EvalMove(move: Move): integer
+	returned:=-getsize(S(move.i)*delta(move.x))+getsize(S(move.j)*delta(move.x))
+end-function
+
+function IsTabu(move: Move, TabuList: array(range) of Attribute): boolean
+	prohibido:=false
+	forall(j in 1..getsize(TabuList)) do
+		if TabuList(j).x=move.x and TabuList(j).i=move.j then
+			prohibido:=true
+			break
+		end-if
+	end-do
+	returned:=prohibido
+end-function
+
+function AspirationCriterion: boolean
+	if Delta+f<fstar then
+		returned:=true
+	else
+		returned:=false
+	end-if
+end-function
+
+procedure MakeMove(move: Move)
+	S(move.i)-={move.x}
+	S(move.j)+={move.x}
+	pos(move.x):=move.j
+end-procedure
+
+
+end-model
